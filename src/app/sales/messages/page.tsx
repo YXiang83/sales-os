@@ -1,0 +1,7 @@
+import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { getPrisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+
+export const dynamic="force-dynamic";
+export default async function Messages({searchParams}:{searchParams:Promise<{segment?:string}>}){await requireUser();const {segment}=await searchParams;const prisma=getPrisma();const [segments,templates]=await Promise.all([prisma.segment.findMany({where:{active:true}}),prisma.messageTemplate.findMany({where:{segmentId:segment||undefined},orderBy:[{segmentId:"asc"},{id:"asc"}]})]);return <div className="container-narrow"><PageHeader eyebrow="Playbook" title="Message Library" subtitle={`${templates.length} 个可执行模板`}/><form className="card" style={{marginBottom:14}}><select name="segment" className="input" defaultValue={segment} onChange={undefined}><option value="">全部顾客群</option>{segments.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select><button className="btn btn-secondary" style={{width:"100%",marginTop:10}}>筛选</button></form><div className="stack">{templates.map(x=><Link href={`/sales/messages/${x.id}`} className="card" key={x.id}><div className="row" style={{justifyContent:"space-between"}}><b className="truncate">{x.title}</b><span className="tag">r{x.revision}</span></div><div className="eyebrow" style={{marginTop:8}}>{x.id}</div><p className="muted" style={{fontSize:14,marginBottom:0}}>{x.goal}</p></Link>)}</div></div>}

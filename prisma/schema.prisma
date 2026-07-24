@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String       @id @default(cuid())
+  email         String       @unique
+  passwordHash  String
+  role          String       @default("member")
+  accounts      Account[]
+  sessions      Session[]
+  leads         Lead[]
+  messageLogs   MessageLog[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model Segment {
+  id           String            @id
+  name         String
+  industryCode String
+  active       Boolean           @default(false)
+  leads        Lead[]
+  templates    MessageTemplate[]
+}
+
+model Stage {
+  id         String  @id
+  code       Int     @unique
+  name       String
+  isTerminal Boolean @default(false)
+  order      Int
+  currentLeads  Lead[] @relation("CurrentStage")
+  previousLeads Lead[] @relation("PreviousStage")
+}
+
+model ReplyCategory {
+  id      String @id
+  code    Int    @unique
+  name    String
+  meaning String
+}
+
+model MessageTemplate {
+  id                  String   @id
+  segmentId           String
+  industryCode        String
+  stageCode           String
+  purpose             String
+  version             Int
+  revision            Int      @default(1)
+  title               String
+  body                 String   @db.Text
+  goal                 String
+  choices              Json
+  possibleTransitions Json
+  segment              Segment @relation(fields: [segmentId], references: [id])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Lead {
+  id                   String    @id @default(cuid())
+  segmentId            String
+  industryCode         String
+  name                 String
+  companyName          String?
+  personalProfileUrl   String?
+  companyProfileUrl    String?
+  whatsappNumber       String
+  region               String?
+  estimatedYears       Int?
+  hasWebsite           Boolean?
+  currentAcquisition   String?
+  mainPainPoint        String?   @db.Text
+  realObservation      String?   @db.Text
+  leadScore            Int       @default(5)
+  internalNotes        String?   @db.Text
+  currentStageId       String
+  previousStageId      String?
+  lastMessageId        String?
+  lastMessageSentAt    DateTime?
+  lastCustomerReply    String?   @db.Text
+  replyCategory        String?
+  nextActionType       String?
+  nextMessageId        String?
+  nextFollowUpAt       DateTime?
+  nextFollowUpReason   String?
+  rejectionReason      String?
+  doNotContact         Boolean   @default(false)
+  status               String    @default("active")
+  isDraft              Boolean   @default(false)
+  assignedUserId       String
+  firstContactedAt     DateTime?
+  lastContactedAt      DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  segment              Segment   @relation(fields: [segmentId], references: [id])
+  currentStage         Stage     @relation("CurrentStage", fields: [currentStageId], references: [id])
+  previousStage        Stage?    @relation("PreviousStage", fields: [previousStageId], references: [id])
+  assignedUser         User      @relation(fields: [assignedUserId], references: [id])
+  messageLogs          MessageLog[]
+  followUps            FollowUp[]
+  @@index([segmentId, currentStageId])
+  @@index([nextFollowUpAt])
+  @@index([assignedUserId])
+}
+
+model MessageLog {
+  id           String   @id @default(cuid())
+  leadId       String
+  messageId    String
+  finalBody    String   @db.Text
+  direction    String
+  sentAt       DateTime @default(now())
+  sentByUserId String
+  channel      String   @default("whatsapp")
+  metadata     Json?
+  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sentByUser   User     @relation(fields: [sentByUserId], references: [id])
+  @@index([leadId, sentAt])
+}
+
+model FollowUp {
+  id          String    @id @default(cuid())
+  leadId      String
+  scheduledAt DateTime
+  reason      String
+  messageId   String?
+  status      String    @default("pending")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  @@index([scheduledAt, status])
+}
